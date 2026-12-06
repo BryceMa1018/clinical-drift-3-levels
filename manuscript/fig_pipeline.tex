@@ -1,0 +1,54 @@
+% Figure: where each level of the ladder taps the deployment.
+% Included inside a figure environment by main.tex.
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  every node/.style={font=\small},
+  stage/.style={draw, rounded corners=2pt, minimum height=9mm, inner sep=4pt,
+                fill=black!4, align=center},
+  mon/.style={draw, rounded corners=2pt, minimum height=8mm, inner sep=3pt,
+              fill=blue!7, align=center, font=\footnotesize},
+  arr/.style={-{Latex[length=1.8mm]}, semithick},
+  darr/.style={-{Latex[length=1.6mm]}, semithick, dashed, black!55},
+  lab/.style={font=\scriptsize, fill=white, inner sep=1pt},
+]
+
+% ---------------------------------------------------------------- the deployment
+\node[stage] (X) at (0.0, 4.0) {patient data\\$X$};
+\node[stage] (R) at (4.2, 4.0) {risk score\\$R=\hat R(X)$};
+\node[stage] (A) at (8.4, 4.0) {clinical decision\\$A$};
+\node[stage] (Y) at (12.6, 4.0) {outcome\\$Y$};
+
+\draw[arr] (X) -- node[lab, above] {model} (R);
+\draw[arr] (R) -- node[lab, above] {clinician} (A);
+\draw[arr] (A) -- node[lab, above] {treatment} (Y);
+
+% the model steers the decision, the decision changes the outcome:
+% the model is inside the system it is asked to predict
+\draw[-{Latex[length=1.8mm]}, semithick, red!60]
+  (R.north) to[out=100, in=80]
+  node[lab, above, text=red!60, yshift=3pt]
+  {\textbf{feedback}: the model changes the outcomes it is judged against} (Y.north);
+
+% ---------------------------------------------------------------- the monitors
+\node[mon] (L1) at (0.0, 1.2) {\textbf{L1} inputs\\reads $X$};
+\node[mon] (L2) at (4.2, 1.2) {\textbf{L2} outputs\\reads $R$};
+\node[mon] (L3) at (9.0, 1.2) {\textbf{L3} calibration\\reads $(R,Y)$};
+\node[mon] (L4) at (13.3, 1.2) {\textbf{L4} counterfactual\\reads $(R,Y)$ where $A=0$};
+
+\draw[darr] (L1.north) -- (X.south);
+\draw[darr] (L2.north) -- (R.south);
+\draw[darr] (L3.north west) -- (R.south east);
+\draw[darr] (L3.north east) -- (Y.south west);
+
+% the untreated restriction, drawn as a gate on the L4 input
+\node[draw, rounded corners=1pt, fill=white, font=\scriptsize, inner sep=2pt]
+  (G) at (13.3, 2.45) {$A=0$};
+\draw[darr] (L4.north) -- (G.south);
+\draw[darr] (G.north) -- (Y.south east);
+
+% ---------------------------------------------------------------- what each level needs
+\node[font=\scriptsize, black!55] at (0.0, 0.35) {no labels};
+\node[font=\scriptsize, black!55] at (8.4, 0.35) {labels};
+\node[font=\scriptsize, black!55] at (13.3, 0.35) {labels and treatment};
+
+\end{tikzpicture}

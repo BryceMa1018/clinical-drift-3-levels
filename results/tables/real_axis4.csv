@@ -1,0 +1,4 @@
+era,rows,n_untreated,L3_observed,L4_counterfactual
+control,32157,20633,0.016666666666666666,0.0
+test1,28252,16107,0.3,0.0
+test2,27157,15300,0.4166666666666667,0.0

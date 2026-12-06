@@ -1,0 +1,911 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage[authoryear,round]{natbib}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={What each drift monitor can and cannot see},
+            pdfsubject={An information ladder for deployed risk models}}
+
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlist[itemize]{leftmargin=1.2em,itemsep=2pt,topsep=3pt}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.12}
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.78}
+
+\newcommand{\mmd}{\mathrm{MMD}}
+\newcommand{\auroc}{\mathrm{AUROC}}
+\newcommand{\auprc}{\mathrm{AUPRC}}
+\newcommand{\secref}[1]{\S\ref{#1}}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries What each drift monitor can and cannot see:\\[3pt]
+an information ladder for deployed risk models}\\[20pt]
+{\large Ma Jianbo}\\[6pt]
+{\small Department of Statistics and Finance, School of Management,\\
+University of Science and Technology of China, 96 Jinzhai Road,\\
+Hefei 230026, Anhui, China}
+\end{center}
+
+\vspace{2pt}
+\hrule
+\vspace{8pt}
+
+\section*{Summary}
+A deployed clinical prediction model can change in several ways at once: the patients can change,
+the outputs can change, the outcomes can change without either of those moving, or the model's own
+influence on clinical decisions can change the outcomes it is judged against. Monitors are compared
+as though they were interchangeable, but they read different parts of the data and cannot all see
+the same thing. We organise monitoring into four levels of information --- inputs, outputs, observed
+calibration, and counterfactual calibration on untreated patients --- and match them against four
+axes of change. Levels one to three were measured on a sepsis cohort of 8{,}000 patients and
+9{,}976 admissions over eight scenarios, and on imaging cohorts, with 100 streams per cell. The
+fourth axis was studied semi-synthetically, where the correctness of an alarm is observable, and on
+real treatment data, where treatment practice can be measured rather than assumed. The levels are
+complementary rather than ordered. A label-process shift that leaves inputs and scores bit-for-bit
+unchanged was invisible to both distributional monitors (alarm rates 0.05 and 0.07) and was caught
+by calibration in 0.76 of streams, while a shift costing 0.089 AUROC was caught by both
+distributional monitors in every stream and by calibration in 0.01. In real data the risk score
+predicted antibiotic treatment conditional on severity ($\hat\beta=0.319$, $z=30.3$) and the
+observed sepsis rate fell by 0.048 across a decade, of which $-0.050$ was attributable to the
+treated subgroup while the untreated rate was unchanged ($-0.004$, 95\% CI $-0.009$ to $+0.001$).
+Observed calibration is therefore confounded by treatment practice even for a model that was never
+deployed. The level that removes the confounding is, however, the level with the least data, because
+treatment removes exactly the patients whose outcomes identify the counterfactual; the trade-off is
+structural rather than a matter of tuning, and monitoring reports should state which level they
+occupy.
+
+\vspace{0.4em}
+\noindent\textit{Key words:} calibration; clinical prediction models; counterfactual prediction;
+dataset shift; model monitoring; test martingales.
+
+\section{Introduction}
+
+A clinical prediction model is not finished when it is deployed. Patients change, documentation
+changes, the model is updated or left alone, and the outcomes it predicts are themselves altered
+by the decisions it informs. Monitoring is the practice of watching for these changes, and a large
+literature now supplies statistics for it: kernel two-sample tests on features or representations
+\citep{gretton2012,muandet2017}, discrepancy measures on predictions, calibration error, and
+sequential procedures with false-alarm guarantees \citep{page1954,ramdas2023}. Reviews of concept
+drift treat the choice among them as a matter of power or convenience \citep{gama2014}.
+
+That framing misses something. The monitors do not read the same data, so they cannot fail in the
+same way. A test on the input distribution is blind to a change in the outcome process by
+construction: if the covariates are unchanged it returns its null value exactly, not
+approximately. A monitor on predicted probabilities is blind to the same change for the same
+reason. A calibration monitor reads outcomes and can see it, but it reads outcomes that the model
+itself may have influenced, and in that case it will report a change in the model when the change
+is in the decision. These are not differences of sensitivity. They are differences of object.
+
+The practical consequence is that the question ``which monitor should we use'' has no answer
+until one asks which part of the deployment is expected to move, and a monitoring report that
+does not say which level it occupies cannot be interpreted. This paper is an attempt to make that
+structure explicit and to measure it.
+
+\paragraph{What we do.} We arrange monitoring into four levels, defined by what the monitor reads:
+the inputs, the outputs, the pair of prediction and outcome, and that pair restricted to untreated
+patients. Against them we place four axes of change: the input distribution, the output
+distribution, the outcome process, and feedback from the model's own decisions into the outcomes.
+The levels and the axes are then measured against each other on real data.
+
+\paragraph{What we find.} Three things, in order of how much they surprised us.
+
+First, the levels are complementary rather than nested. A label-process shift that leaves the
+inputs and the scores bit-for-bit unchanged is invisible to both distributional monitors and is
+caught by calibration; a shift that damages ranking while leaving the calibration curve intact is
+caught by both distributional monitors and missed by calibration. Neither ordering of the levels
+is defensible.
+
+Second, observed calibration is confounded by treatment practice even when the model has never
+been deployed. In our cohort the risk score predicts who receives antibiotics after adjustment for
+severity, treatment practice drifted over a decade, and outcomes among treated patients improved.
+The observed sepsis rate fell by 0.048; a decomposition attributes $-0.050$ to the treated
+subgroup and $-0.004$ to the untreated, the latter not distinguishable from zero. A monitor
+reading observed calibration would have called this model degradation.
+
+Third, the level that removes the confounding is the level with the least data. Treatment removes
+the patients whose outcomes identify the counterfactual, so the untreated subgroup is smallest
+exactly where treatment is most aggressive. In our cohort it produced about twenty events across
+two eras, and we show that this is not enough to detect even a 75\% reduction in the untreated
+event rate. The counterfactual monitor is correct in principle and unavailable in practice, and
+this is a property of the problem rather than of the implementation.
+
+\paragraph{Relation to prior work.} Distributional monitoring of deployed models is well
+established \citep{sculley2015,finlayson2021}. The use of test martingales to obtain anytime-valid
+guarantees is more recent \citep{ramdas2023,vovk2021}; the construction we use for the
+calibration level follows \citet{zheng2025}, who monitor counterfactual calibration under
+performativity. Our contribution is not that construction but the comparison: we ask which of the
+four levels can see which of the four axes, and we measure the answer rather than asserting it.
+The closest empirical antecedent is our own audit of distance-based monitors
+\citep{ma2025}, which shows that a drift statistic does not identify harm; the present paper asks
+what does.
+
+\section{The ladder}
+
+\subsection{Four ways for a deployment to change}
+
+Let $X$ be the patient information available at prediction time, $R=\hat R(X)$ the model's risk
+score, $Y$ the outcome the score is meant to predict, and $A$ a treatment decision that the score
+may influence. A deployment can change in four ways.
+
+\paragraph{Covariates.} $P(X)$ moves. New scanners, new documentation templates, a different case
+mix. The model, unchanged, is now applied to inputs it did not see in development.
+
+\paragraph{Scores.} $P(R)$ moves. A monotone rescaling of the risk score, a change of the decision
+threshold, a recalibration. The patients may be identical.
+
+\paragraph{Outcome process.} $P(Y\mid X)$ or $P(Y\mid R)$ moves while the inputs, and possibly the
+scores, do not. An outcome definition changes; a coding practice changes; cultures are drawn at a
+different point in the admission.
+
+\paragraph{Feedback.} The decisions the model informs change the outcomes it is judged against.
+This is performativity in the sense of \citet{perdomo2020}: the model is part of the system it
+predicts.
+
+The four are not mutually exclusive, and in a real deployment several move at once. The point of
+separating them is that a monitor can be blind to one while sensitive to another, and the
+blindness is structural.
+
+\subsection{Four levels of information}
+
+A monitor is characterised by the data it reads.
+
+\paragraph{L1, inputs.} A statistic computed on $X$ alone, typically a two-sample test between a
+reference sample and an incoming batch. It needs no labels.
+
+\paragraph{L2, outputs.} A statistic computed on $R$ alone. It needs the model but not the
+outcome.
+
+\paragraph{L3, observed calibration.} A statistic computed on the pair $(R,Y)$, asking whether the
+event rate conditional on the score matches the score \citep{vancalster2019}. It needs labels, which arrive late, rarely
+or never.
+
+\paragraph{L4, counterfactual calibration.} The same, restricted to patients who were not treated,
+asking what the event rate would have been at each score had no one been treated, the
+counterfactual risk of \citet{coston2020}. It needs labels and a treatment variable.
+
+The levels are ordered by what they require, not by quality. Each is the correct answer to a
+different question, and each is silent about something the others can see.
+Figure~\ref{fig:pipeline} places them on the deployment. The risk score steers the clinical
+decision and the decision changes the outcome, so the model sits inside the system it is asked to
+predict; that loop is the fourth axis. The score is also prognostic because $X$ determines $Y$
+directly, which is why a model can be useful and a calibration monitor can still be confounded.
+
+\begin{figure}[htbp]
+\centering
+\input{fig_pipeline}
+\caption{Where each level of the ladder taps the deployment. The four stages are the patient data,
+the model's score, the clinical decision the score informs, and the outcome. The red arc is
+feedback: the decision changes the outcome, so the model is part of the system it predicts. Each
+monitor reads a different point of the chain, and the untreated restriction on the fourth level is
+drawn as a gate on its input.}
+
+Figure~\ref{fig:vantage} draws the same arrangement as a cycle and states, for each level, what it
+sees, what it is blind to, and what it needs before it can run; the cycle form makes the feedback
+structural rather than an annotation, which is the point of the fourth axis.
+\label{fig:pipeline}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{../results/figures/figl_vantage.pdf}
+\caption{The same ladder, drawn as a cycle. The deployment is a loop --- the feedback that
+Figure~\ref{fig:pipeline} draws as an arc is here the fourth edge --- and each level stands outside
+it and reads a different part of it. Clockwise from the top the four stages are the patient data,
+the score, the decision and the outcome. The four scenes are the four levels: the ward reads the
+covariates, the workstation reads the scores, the records desk reads scores against outcomes and
+waits for labels that arrive late, and the fork reads the outcome on the untreated branch of a
+treatment decision. Each bubble states what the level sees and what it is blind to; the grey line
+beneath states what it needs before it can run at all. The first two levels are assumption-free, the
+third needs labels, and the fourth needs labels, a treatment variable, and patients who were left
+untreated.}
+\label{fig:vantage}
+\end{figure}
+
+\subsection{The mapping}
+
+\begin{table}[htbp]
+\centering
+\caption{Which level can see which axis. ``Blind'' means the statistic takes its null value by
+construction, not that its power is low.}
+\label{tab:ladder}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & covariates & scores & outcome process & feedback \\
+\midrule
+L1 inputs      & \textbf{sees} & maybe & blind & blind \\
+L2 outputs     & maybe & \textbf{sees} & blind & blind \\
+L3 calibration & maybe & maybe & \textbf{sees} & sees, and is wrong \\
+L4 counterfactual & maybe & maybe & maybe & \textbf{sees} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ladder} is the paper's organising claim. Reading down a column gives the levels
+that respond to a given axis; reading across a row gives what a level is blind to. Two entries
+deserve comment.
+
+The feedback column is the reason the ladder has four rungs rather than three. Under feedback the
+inputs and the scores are untouched, so L1 and L2 return their null value exactly. L3 does not:
+it reads outcomes, and the outcomes have been altered by the decisions the score informed. So L3
+fires, and it is wrong. The only level that separates ``the model changed'' from ``the decisions
+changed'' is the one that holds the decision fixed.
+
+The ``maybe'' entries are not evasions. A covariate shift usually moves the score distribution and
+often moves calibration; whether it does depends on the direction of the shift relative to the
+model. Section~\ref{sec:axes123} measures those entries rather than assuming them.
+
+\subsection{Why the levels are not nested}
+
+It is tempting to think of the ladder as a quality ordering, with L4 best because it corrects for
+the most. It is not, for two reasons.
+
+The first is that seeing more requires assuming more. L1 and L2 need no labels and no causal
+assumptions; their null distributions can be obtained by permutation and are exact. L3 needs
+labels. L4 needs labels, a treatment variable, and ignorability --- that treatment assignment is
+independent of the untreated potential outcome given the score and covariates. A monitor whose
+assumption fails is not merely less powerful; it is invalid, and it fails silently.
+
+The second is that the information is not nested. L3 cannot see a change in the joint distribution
+of $(R,Y)$ that preserves the conditional mean of $Y$ given $R$; that is what discrimination loss
+without recalibration looks like. L1 cannot see any change in the outcome process. Each level has
+a direction in which it is exactly blind, and those directions are different.
+
+\section{Levels one to three, measured}
+\label{sec:axes123}
+
+\subsection{Protocol}
+
+\paragraph{Cohort.} The sepsis arm of \citet{ma2025}: 8{,}000 patients and 9{,}976 admissions from
+MIMIC-IV \citep{johnson2023}, with 52 dynamic variables observed hourly (568{,}767 rows) and 12
+static variables. A frozen temporal convolutional network scores sepsis onset within six hours,
+reaching AUROC 0.836 on the reference era. Three calendar eras are provided: a reference period, a
+middle period and a late period. An additional 5{,}385 admissions form an ``early'' period used
+only as a shadow.
+
+\paragraph{Levels.} L1 monitors the 52-variable trajectory through a kernel two-sample test on the
+weighted Hilbert space of piecewise-linear functions, with coverage weights $w(t)\propto
+\mathrm{cov}(t)^4$ and the bandwidth fixed at the median heuristic on the pooled cohort \citep{ma2025methods}. L2 applies
+the same test to the one-dimensional risk trajectory. Both wrap the batch statistic in a CUSUM with
+allowance $k=0.5$ and a threshold calibrated once on drift-free shadow streams to a per-stream
+false-alarm rate of 0.05; the threshold is frozen before any scenario is evaluated.
+
+L3 monitors a calibration curve. Let $g_{\mathrm{ref}}(r)$ be the event rate at score $r$
+estimated on the reference era and frozen at deployment, and $g_{\mathrm{cur}}(r)$ the same curve
+re-estimated on a sliding window of the stream. With an absolute tolerance $c$,
+
+\begin{equation}
+d_U=g_{\mathrm{ref}}(r)+c,\qquad d_L=g_{\mathrm{ref}}(r)-c,
+\label{eq:band}
+\end{equation}
+
+and the one-sided evidences
+
+\begin{equation}
+E_U=\frac{g_{\mathrm{cur}}^{Y}(1-g_{\mathrm{cur}})^{1-Y}}{d_U^{Y}(1-d_U)^{1-Y}}
+\ \text{ if } g_{\mathrm{cur}}>d_U,\quad E_U=1 \text{ otherwise},
+\label{eq:eu}
+\end{equation}
+
+\begin{equation}
+E_L=\frac{g_{\mathrm{cur}}^{Y}(1-g_{\mathrm{cur}})^{1-Y}}{d_L^{Y}(1-d_L)^{1-Y}}
+\ \text{ if } g_{\mathrm{cur}}<d_L,\quad E_L=1 \text{ otherwise}.
+\label{eq:el}
+\end{equation}
+
+The monitor is $M_t=\tfrac12(\prod_{s\le t}E_{U,s}+\prod_{s\le t}E_{L,s})$ and alarms when
+$M_t\ge 1/\alpha$. Both products are test martingales under their respective nulls and an average
+of martingales is a martingale, so Ville's inequality gives
+$\Pr(\sup_t M_t\ge 1/\alpha)\le\alpha$ \citep{ramdas2023} with no shadow stream and no
+asymptotic approximation. We use $c=0.02$ and $\alpha=0.05$ throughout. Figure~\ref{fig:monitor}
+shows the two objects involved: the band around the reference curve, and the evidence accumulating
+against it.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{../results/figures/figs_monitor.pdf}
+\caption{The calibration level. (A) The reference curve $g_{\mathrm{ref}}$, the tolerance band of
+half-width $c$, and a drift in which the current curve falls below the lower edge at high risk.
+(B) The evidence $\log M_t$ accumulates while the curve is inside the band and crosses
+$\log(1/\alpha)$ once it leaves. The guarantee is that this crossing happens with probability at
+most $\alpha$ under the null, whatever the stream length.}
+\label{fig:monitor}
+\end{figure}
+
+\paragraph{That the calibration level needs a probability scale first.} The delivered scores are
+uncalibrated: mean predicted risk 0.218 against a prevalence of 0.035. Before L3 can monitor a
+calibration curve the scores must be put on a probability scale, and the choice of map turns out
+to decide whether the guarantee holds at all. Fitting isotonic regression on half of the reference
+era and evaluating on the other half, the low-risk bin ($r<0.02$) is predicted at 0.009 against an
+observed 0.035, and the null false-alarm rate is \textbf{0.245} where the theorem promises 0.05.
+A one-parameter logistic map on the logit of the score \citep{niculescu2005}, which cannot
+overfit a tail, gives 0.050; a flexible calibrator is the usual recommendation for modern networks
+\citep{guo2017} and is exactly wrong here.
+The anytime-valid guarantee is only as good as the null it is evaluated against, and that null is
+estimated from a finite reference set; a flexible calibrator buys fit at the expense of the
+guarantee.
+
+\paragraph{Streams.} A stream is a random sample of 600 admissions. Each cell is evaluated on 100
+independent streams and reported as the fraction that alarm at least once, with a Wilson interval
+\citep{wilson1927}. We checked the intervals against a patient-level bootstrap that draws streams
+with replacement, so that a patient may appear twice; the point estimates agree (label process
+0.76 against 0.77; late era 1.00 against 0.97; null 0.00 against 0.01), so the intervals are not
+materially optimistic for the cells that carry the argument.
+
+\subsection{The matrix}
+
+\begin{table}[htbp]
+\centering
+\caption{Eight scenarios against three levels. Cells are the probability of at least one alarm in
+a stream of 600 admissions, over 100 streams, with 95\% Wilson intervals. $\Delta\auroc$ and
+$\Delta\auprc$ are the realised harm of each scenario, matched to the same reference pool.}
+\label{tab:matrix}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrccc@{}}
+\toprule
+scenario & $\Delta\auroc$ & $\Delta\auprc$ & L1 inputs & L2 outputs & L3 calibration \\
+\midrule
+null                             & 0.000  & 0.000  & 0.05 [0.02, 0.11] & 0.03 [0.01, 0.08] & 0.00 [0.00, 0.04] \\
+temperature to Fahrenheit        & $+$0.001 & $-$0.000 & \textbf{1.00} [0.96, 1.00] & 0.10 [0.06, 0.17] & 0.00 [0.00, 0.04] \\
+chart delay, six hours           & $-$0.090 & $-$0.117 & 1.00 [0.96, 1.00] & 1.00 [0.96, 1.00] & 0.04 [0.02, 0.10] \\
+score rescaled by 1.5            & $-$0.026 & $-$0.091 & 0.05 [0.02, 0.11] & \textbf{1.00} [0.96, 1.00] & \textbf{1.00} [0.96, 1.00] \\
+label process                    & $-$0.041 & $-$0.189 & 0.05 [0.02, 0.11] & 0.07 [0.03, 0.14] & \textbf{0.76} [0.67, 0.83] \\
+2017--19 era                     & $-$0.070 & $-$0.198 & 0.54 [0.44, 0.63] & 0.12 [0.07, 0.20] & \textbf{0.84} [0.76, 0.90] \\
+Glasgow coma scale set to 3      & $-$0.089 & $-$0.078 & \textbf{1.00} [0.96, 1.00] & \textbf{1.00} [0.96, 1.00] & \textbf{0.01} [0.00, 0.05] \\
+2020--22 era                     & $-$0.112 & $-$0.238 & 0.76 [0.67, 0.83] & 1.00 [0.96, 1.00] & 1.00 [0.96, 1.00] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:matrix} is the empirical form of Table~\ref{tab:ladder}. Its rows were chosen to
+populate the columns, and three of them are decisive.
+
+\paragraph{Label process.} Half of the positive labels are flipped to negative, which halves the
+prevalence while leaving every covariate and every predicted score unchanged. L1 and L2 compute
+identical kernel matrices before and after, so their alarm rates are the null rate by
+construction --- 0.05 and 0.07, with upper confidence limits of 0.11 and 0.14. L3 fires on 0.76 of
+streams. The scenario costs 0.189 AUPRC, the second largest loss in the table, while AUROC moves
+by only 0.041 --- the two metrics dissociate under label shift \citep{davis2006}. This is what an
+outcome-definition change looks like in practice: the transition
+from sepsis-2 to sepsis-3 criteria, a coding update, a change in the point of the admission at
+which cultures are drawn, or the underdiagnosis of a group whose records are thinner
+\citep{seyyed2021}. No monitor reading only $X$ or only $R$ can see it, and none can be
+made to.
+
+\paragraph{Ranking loss at fixed calibration.} Setting the Glasgow coma scale to 3 for half the
+admissions damages discrimination: 0.089 AUROC, and both distributional levels catch it in every
+stream. L3 fires on 0.01, no more than the null. This is not a power failure. Calibration is a
+property of the conditional mean of $Y$ given $R$; discrimination is a property of the joint
+distribution. A statistic that estimates the first cannot detect a change that preserves it, and
+a monotone change in ranking with the same calibration curve is exactly such a change.
+
+\paragraph{Harmless shift.} Raising the temperature unit is harmless: 0.001 AUROC, no change in
+AUPRC. L1 fires in every stream. This is the failure that motivated the earlier audit: the monitor
+is doing what it was built to do, and what it was built to do is not what the deployment needs.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{../results/figures/figl_stage1.pdf}
+\caption{The same comparison as Table~\ref{tab:matrix}, rendered. (A) Detection power of the
+calibration level against stream length, for a uniform shift of the calibration curve; the dashed
+line is the nominal rate. (B) Alarm rate of each level in each scenario, with the realised change
+in AUROC and AUPRC on the row labels.}
+\label{fig:matrix}
+\end{figure}
+
+Figure~\ref{fig:matrix} renders Table~\ref{tab:matrix} for the reader who wants the shape at a
+glance; the table is the authoritative version.
+
+\subsection{What the matrix does not settle}
+
+The two era rows are the only ones in Table~\ref{tab:matrix} in which several axes move at once,
+and they are the least interpretable as a consequence: L1 detects the 2020--22 era in 0.76 of
+streams, L2 in every stream, L3 in every stream, and nothing in the design says which of them is
+right. Section~\ref{sec:axis4} takes that question up with the treatment variable, where it can be
+answered.
+
+\subsection{How much data each level needs}
+
+The levels differ in data efficiency as well as in object. Simulating a uniform shift in the
+calibration curve on real patient scores, and measuring how long a stream must be before L3
+detects it at $\alpha=0.05$ with $c=0.02$:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+shift & 200 patients & 400 patients & 800 patients \\
+\midrule
+0.00 & 0.00 & 0.08 & 0.04 \\
+0.02 & 0.04 & 0.00 & 0.04 \\
+0.04 & 0.00 & 0.04 & 0.16 \\
+0.06 & 0.00 & 0.24 & 0.60 \\
+0.10 & 0.36 & 0.92 & 1.00 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Power is controlled and grows with data, but slowly: the estimator's noise is comparable to the
+tolerance, so a shift of twice the band needs some eight hundred patients for 60\% power. L1 and
+L2, whose null distributions come from permutation rather than estimation, need an order of
+magnitude less. Predictive uncertainty is known to degrade under shift \citep{schulam2019}; what
+the ladder adds is that the degradation is not visible at every level. Validity at this level is bought with data, and Section~\ref{sec:axis4} shows the
+price rising further on the fourth axis.
+
+\section{The fourth axis: feedback}
+\label{sec:axis4}
+
+\subsection{The mechanism}
+
+Let treatment be assigned with probability $\pi(R,Z)$ increasing in the score, and let treatment
+prevent a fraction of events. Then the observed outcome is $Y=Y(0)$ for untreated patients and a
+thinned version of it for treated ones, and the observed event rate conditional on the score is
+
+\begin{equation}
+P(Y=1\mid R=r)=\pi(r)\,P(Y(1)=1\mid r)+\{1-\pi(r)\}\,P(Y(0)=1\mid r),
+\label{eq:mixture}
+\end{equation}
+
+a mixture whose weights depend on $r$. If $\pi$ changes --- because clinicians come to trust the
+model, or because a sepsis bundle is rolled out --- the mixture changes at every $r$ and the
+observed calibration curve moves while neither the model nor the untreated risk has changed. The
+counterfactual curve $P(Y(0)=1\mid r)$ does not move, and under ignorability it is identified from
+the untreated patients.
+
+\subsection{Controlled: the correctness of an alarm is observable}
+
+\paragraph{Design.} On the sepsis cohort, treatment is assigned with
+$\pi(R)=\pi_0+(1-\pi_0)\sigma(a+b\,\mathrm{logit}R)$, outcomes are thinned with probability $q$
+among treated positives, and the model, the covariates and $Y(0)$ are untouched. Because the
+generator is known, an alarm can be scored as true or false, which is the one thing real data
+cannot provide.
+
+\paragraph{Result.} With $\pi$ rising from a flat 0.10 to a steep dependence (treated share 0.51)
+and $q=0.7$, the observed event rate falls from 0.094 to 0.039 while the counterfactual AUROC is
+identical to four decimal places (0.8005 in both arms). L3 alarms in every stream. L4, reading only
+untreated patients, does not alarm at all. Adding genuine counterfactual harm as well moves both,
+confirming that L3's alarm in the previous cell was not a detection but a confound.
+
+\paragraph{Sensitivity.} Sweeping the trust slope $\beta$ against the efficacy $q$ with no true
+harm anywhere on the grid, the false-alarm rate of L3 is driven mainly by $q$: once treatment
+prevents 70\% of events, L3 fires in essentially every stream regardless of how strongly clinicians
+respond to the score (Figure~\ref{fig:sweep}, panel A). The trust slope matters only in the middle
+of the range.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{../results/figures/figl_sweep.pdf}
+\caption{Feedback in the controlled setting. (A) False-alarm rate of the calibration level on a
+grid with no true harm; efficacy, not trust, is the dominant parameter. (B) Untreated patients
+remaining in the top risk tercile as trust grows. (C) The observed event rate in that tercile falls
+while the counterfactual truth is flat.}
+\label{fig:sweep}
+\end{figure}
+
+\subsection{Measured: treatment practice in a decade of ICU data}
+
+The simulation assumes a mechanism. With access to the source database the mechanism can be
+measured, and the measurement changes the argument.
+
+\paragraph{Data.} Hourly SOFA from the derived tables of MIMIC-IV (357{,}055 rows, 9{,}976
+admissions, 98.3\% match within the first 24 hours) and antibiotic starts (13{,}018 events, 4{,}594
+admissions, 46\% treated within 24 hours). Treatment is defined at the admission level.
+
+\paragraph{The score selects who is treated.} A cluster-robust logistic regression on 181{,}604
+hourly rows, with era indicators:
+
+\begin{table}[htbp]
+\centering
+\caption{Who receives antibiotics. Logistic regression of treatment on the model's risk score,
+severity and era, with standard errors clustered by admission.}
+\label{tab:beta}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+term & coefficient & s.e. & $z$ \\
+\midrule
+intercept        & $-0.663$ & 0.034 & $-19.3$ \\
+$\mathrm{logit}(R)$ & $0.319$ & 0.011 & $30.3$ \\
+SOFA             & $0.146$ & 0.010 & $15.0$ \\
+era, middle      & $0.339$ & 0.064 & $5.3$ \\
+era, late        & $0.423$ & 0.066 & $6.4$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two things follow. The risk score predicts treatment conditional on severity, which is the
+association the counterfactual level rests on. And treatment practice itself drifted: holding the
+score and SOFA fixed, an admission in the late era has 1.53 times the odds of being treated as one
+in the reference era. The confounding is real and its direction is known.
+
+\paragraph{Decomposition.} The observed sepsis rate at the first eligible hour falls from 0.103 to
+0.054 across the decade. Writing the rate as $\pi p_t+(1-\pi)p_u$ for treated share $\pi$ and
+treated and untreated event rates $p_t,p_u$, and bootstrapping over admissions:
+
+\begin{table}[htbp]
+\centering
+\caption{Where the decline comes from. Bootstrap over admissions, 1{,}000 replications,
+reference era against the last era.}
+\label{tab:decomp}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+component & change & 95\% CI \\
+\midrule
+total                                        & $-0.0483$ & $[-0.0676,\,-0.0293]$ \\
+composition (more patients treated)          & $+0.0060$ & $[+0.0002,\,+0.0117]$ \\
+treated-rate (outcomes among the treated)    & $-0.0500$ & $[-0.0677,\,-0.0320]$ \\
+untreated-rate (the counterfactual)          & $-0.0042$ & $[-0.0094,\,+0.0014]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The decline is attributable to the treated subgroup. The untreated rate is unchanged within
+resolution. A model that was never deployed therefore had its observed calibration moved by
+treatment practice, and a monitor at level three reading it would report degradation.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{../results/figures/figl_real.pdf}
+\caption{Real treatment data. (A) Decomposition of the change in the observed sepsis rate from the
+reference era to the last era, with bootstrap intervals; the treated component carries the change
+and the untreated component is indistinguishable from zero. (B) The observed rate falls across the
+three eras while the rate among untreated patients does not.}
+\label{fig:decomp}
+\end{figure}
+
+\paragraph{It is not a composition artefact.} The natural objection is that lower-risk patients
+were added to the treated group. They were not: mean predicted risk within the treated group moved
+from 0.617 to 0.595 across the two extremes, and fitting each subgroup separately with the same
+covariates settles it. Among treated admissions in 1{,}345 patients and 235 events, the era
+coefficient is $-0.859$ ($z=-5.32$), an odds ratio of 0.42 conditional on score and severity.
+Among untreated admissions, 1{,}782 patients produced twenty events and the coefficient is not
+distinguishable from zero ($-0.577$, $z=-1.08$).
+
+\paragraph{The conclusion does not depend on the definition.} Repeating the analysis with a fluid
+bolus and with the bundle (either antibiotics or a bolus) --- the extraction separates order
+categories, so only the bolus category counts as resuscitation and maintenance, carrier drips,
+antibiotic diluent and pre-ICU fluid are excluded:
+
+\begin{table}[htbp]
+\centering
+\caption{Three treatment definitions. Components of the change from the reference era to the last,
+and the era coefficient within the treated subgroup.}
+\label{tab:defs}
+\small
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+definition & treated share & treated component & untreated component & era among treated \\
+\midrule
+antibiotics     & 0.414 $\to$ 0.452 & $-0.0501$ & $-0.0043$ & $-0.860$ ($z=-5.3$) \\
+fluid bolus     & 0.162 $\to$ 0.034 & $-0.0058$ & $-0.0372$ & $-0.453$ ($z=-0.7$) \\
+bundle          & 0.496 $\to$ 0.471 & $-0.0414$ & $-0.0035$ & $-0.741$ ($z=-4.6$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The bundle reproduces the antibiotics result with a slightly attenuated coefficient. Fluid bolus
+alone behaves differently for an informative reason: the two channels moved in opposite directions
+over the decade. Antibiotic use rose from 41\% to 45\% while fluid bolus use collapsed from 16\% to
+3\%. A fluid-only definition therefore places most patients in the untreated arm and attributes the
+change to that arm. That the composition of the bundle changed, not merely its intensity, is an
+argument for measuring treatment rather than assuming it: a simulation that scaled a single
+parameter would have missed it.
+
+\subsection{The imaging arm: frozen inputs}
+
+The imaging cohort \citep{wang2017,irvin2019} supplies a control the sepsis cohort cannot. Images and scores are frozen by
+construction, so the blindness of the distributional levels is a fact rather than an inference: the
+same array is passed to the monitor before and after.
+
+A simulated deployment drives treatment from the model's own score and resolves a fraction $q$ of
+the true positives. The true AUROC is 0.856 and stays at 0.856; the observed AUROC falls to 0.786
+and the observed prevalence from 4.4\% to 2.5\%. A stratified calibration-deviation statistic on
+windows of 150 images, wrapped in a CUSUM, gives:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+$q$ & input $\mmd$ & output $\mmd$ & observed calibration & counterfactual \\
+\midrule
+0.50 & 3\% & 0\% & 37\% & 7\% \\
+0.75 & 3\% & 0\% & 67\% & 7\% \\
+1.00 & 3\% & 0\% & 100\% & 7\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Applying the band martingale of \secref{sec:axes123} to the same construction gives 0.00, 0.00,
+0.07 and 0.35 for the observed level and 0.00 throughout for the counterfactual. The direction
+agrees under both statistics and across both cohorts; the magnitude does not, and the difference is
+the tolerance. At a prevalence of 4\% an absolute band of 0.02 spans half the event rate, so the
+chart can only fire on a shift larger than the phenomenon. This is taken up in \secref{sec:cost}.
+
+\subsection{What is established, and what is not}
+
+The temptation is to read the silence of the counterfactual level in
+Table~\ref{tab:matrix} as confirmation that the counterfactual was stable. It is not, and the
+distinction matters.
+
+At an untreated event rate near 1\%, the per-patient evidence for even a large relative shift is
+tiny. Injecting a 75\% reduction in the untreated event rate of the last era, from 0.0067 to
+0.0013, fails to alarm in any of 60 streams: the total evidence is about 2.2 nats against a
+threshold of $\log 20=3.0$. The untreated subgroup holds 741 to 1,041 admissions, and the streams
+use 600.
+
+So the real data establish the confounding and its size, and show the observed level responding to
+it. They do not establish that the counterfactual level works. That claim rests on the
+decomposition in Table~\ref{tab:decomp}, which measures the untreated rate directly, and on the
+controlled experiment of \secref{sec:axis4}, where the generator is known. The monitor and the
+decomposition are reported separately for exactly this reason.
+
+\section{The cost of climbing}
+\label{sec:cost}
+
+\subsection{Positivity}
+
+Treatment removes the patients whose outcomes identify the counterfactual, and it removes most of
+them where the model is most active. With no more than a moderate trust slope, the untreated count
+in the top risk tercile falls from 116 to 21 while the overall untreated count rises from 401 to
+490 (Figure~\ref{fig:sweep}, panel B): support does not vanish, it migrates to the low-risk
+patients whom the model does not flag. The counterfactual level keeps its sample and loses the part
+that does the work.
+
+This is the positivity condition of the causal literature, arriving as a measurable consequence
+rather than a footnote. It also explains why the level is hardest to use exactly where it is most
+needed: the stronger the feedback, the fewer untreated patients remain, and the more the observed
+level is confounded.
+
+\subsection{The scale of the tolerance}
+
+The fixed absolute band of \secref{eq:band} is a convenience that does not survive contact with low
+event rates. At a prevalence of 4\% in the imaging arm it spans half the event rate; at 1\% in the
+untreated subgroup of the sepsis arm it spans three times the event rate, which makes the level
+blind by construction. A relative band was tried and did not rescue the sepsis case, because the
+limitation there is the event count rather than the band: with twenty untreated events across a
+decade, no choice of tolerance produces evidence. The band should be read as a statement about what
+calibration error is clinically tolerable, and it should be set on the scale of the event rate
+rather than in absolute probability.
+
+\subsection{Data}
+
+The three costs compound. L3 needs an order of magnitude more patients than L1 or L2 to reach the
+same power (\secref{sec:axes123}). L4 needs L3's data and then keeps only the untreated part of it,
+which is the smaller part and the shrinking one. In our cohort the untreated subgroup across two
+eras produced twenty events; the power curve says a uniform calibration shift of 0.06 needs some
+eight hundred patients, and that is with all of them contributing.
+
+\section{Discussion}
+
+\subsection{What the ladder is for}
+
+The practical output is a rule for reading a monitoring report. A monitor should be described by
+the level it occupies, because that description determines what its silence means. A level-one
+monitor that does not fire has said that the inputs have not moved; it has said nothing about the
+model. A level-three monitor that fires has said that the observed event rate no longer matches the
+score; it has not said that the model is worse, because the decisions may have changed. Only a
+level-four monitor can distinguish those, and only when there are enough untreated patients to
+identify the counterfactual.
+
+Expressed as a routing rule: with no labels, monitor one and two, and say so. With labels but no
+treatment variable, monitor three, and treat a positive finding as a question rather than a
+verdict. With labels and a treatment variable, monitor four, and check the untreated sample size
+before believing a negative.
+
+\subsection{Relation to the earlier audit}
+
+The companion paper \citep{ma2025} shows that a drift statistic does not identify harm, and
+characterises four unobserved arguments in the map from distance to harm. The present paper takes
+the next question: if distance is not the right object, what is, and what does the alternative
+cost? The answer is less tidy than one would like. There is no level that dominates; there is a
+surface of trade-offs, and the position on it is determined by data availability rather than by
+statistical preference.
+
+\subsection{Limitations}
+
+The empirical work is one cohort per modality. The sepsis arm carries the causal argument because
+it is the only one with a treatment variable; the imaging arm serves as a cohort in which inputs
+and scores are frozen, which makes the blindness of the distributional levels demonstrable but
+makes the treatment mechanism simulated by necessity.
+
+The semi-synthetic results assume $Y(0)$ is the delivered label and that treatment acts by thinning
+positives. Both are the standard devices and both are assumptions. The real-data results relax the
+first of these in the sense that treatment is measured rather than simulated, but the
+counterfactual itself remains latent: the decomposition measures the untreated rate, which is an
+observable, rather than the counterfactual curve, which is not.
+
+The tolerance band is chosen for interpretability rather than derived, and \secref{sec:cost} shows
+that the choice is consequential at low event rates. The anytime-valid guarantee is exact
+conditional on the null being correct, but the null is estimated from a finite reference set, and
+a flexible calibrator can destroy the guarantee in practice even when the theory is intact.
+
+\subsection{Implications}
+
+Two things follow for practice. First, a monitoring report should state its level, because the same
+number means different things at different levels and the reader cannot infer the level from the
+number. Second, the counterfactual level should be planned for at deployment rather than
+retrofitted: the treatment variable has to be recorded, the untreated sample has to be large enough
+to identify the curve, and the tolerance has to be set on the scale of the event rate. None of
+these is difficult in advance and all are difficult afterwards.
+
+\section*{Supplementary Materials}
+
+A web appendix contains the full matrix as a rendered figure, the complete sweep of the feedback
+parameters, the per-stratum positivity counts, and the calibration, power and bootstrap
+computations described here. Code and derived tables are available from the author.
+
+\section*{Acknowledgements}
+
+The counterfactual calibration construction follows joint work with Xiaoyi Zheng, Hong Zhang and
+Jinbo Chen; the author thanks them for discussions. The MIMIC-IV extract was prepared by the
+author. No external funding.
+
+\section*{Data availability}
+
+The code that produces every number reported, the extraction queries and the aggregate result
+tables are archived at the repository named on the title page. The derived clinical extract, the
+treatment tables and the frozen model cannot be redistributed: they are available from the author
+under the data use agreement that covers the source data. The two imaging cohorts are public and are
+obtained from their distributors under their own terms.
+
+\section*{Competing interests}
+
+The author declares no competing interests.
+
+\begin{thebibliography}{99}
+\bibitem[Ma(2026)]{ma2025methods}
+Ma, J. (2026).
+\newblock Monitoring deployed clinical prediction models on irregular longitudinal data: functional
+{MMD}, exact nulls and calibrated sequential thresholds.
+\newblock Manuscript.
+
+
+\bibitem[Coston et al.(2020)]{coston2020}
+Coston, A., Mishler, A., Kennedy, E.~H. and Chouldechova, A. (2020).
+\newblock Counterfactual risk assessments, evaluation, and fairness.
+\newblock In \emph{Proceedings of the ACM Conference on Fairness, Accountability, and
+Transparency}, 582--593.
+
+\bibitem[Davis and Goadrich(2006)]{davis2006}
+Davis, J. and Goadrich, M. (2006).
+\newblock The relationship between precision-recall and {ROC} curves.
+\newblock In \emph{Proceedings of the 23rd International Conference on Machine Learning},
+233--240.
+
+\bibitem[Finlayson et al.(2021)]{finlayson2021}
+Finlayson, S.~G., Subbaswamy, A., Singh, K., Bowers, J., Kupke, A., Zittrain, J., Kohane, I.~S.
+and Saria, S. (2021).
+\newblock The clinician and dataset shift in artificial intelligence.
+\newblock \emph{New England Journal of Medicine}, 385(3):283--286.
+
+\bibitem[Gama et al.(2014)]{gama2014}
+Gama, J., Zliobaite, I., Bifet, A., Pechenizkiy, M. and Bouchachia, A. (2014).
+\newblock A survey on concept drift adaptation.
+\newblock \emph{ACM Computing Surveys}, 46(4):1--37.
+
+\bibitem[Gretton et al.(2012)]{gretton2012}
+Gretton, A., Borgwardt, K.~M., Rasch, M.~J., Sch{\"o}lkopf, B. and Smola, A. (2012).
+\newblock A kernel two-sample test.
+\newblock \emph{Journal of Machine Learning Research}, 13:723--773.
+
+\bibitem[Guo et al.(2017)]{guo2017}
+Guo, C., Pleiss, G., Sun, Y. and Weinberger, K.~Q. (2017).
+\newblock On calibration of modern neural networks.
+\newblock In \emph{Proceedings of the 34th International Conference on Machine Learning},
+1321--1330.
+
+\bibitem[Irvin et al.(2019)]{irvin2019}
+Irvin, J., Rajpurkar, P., Ko, M., Yu, Y., Ciurea-Ilcus, S., Chute, C., Marklund, H., Haghgoo, B.,
+Ball, R., Shpanskaya, K., Seekins, J., Mong, D.~A., Halabi, S.~S., Sandberg, J.~K., Jones, R.,
+Larson, D.~B., Langlotz, C., Ng, A.~Y. and Lungren, M.~P. (2019).
+\newblock {CheXpert}: a large chest radiograph dataset with uncertainty labels and expert
+comparison.
+\newblock In \emph{Proceedings of the AAAI Conference on Artificial Intelligence}, 33:590--597.
+
+\bibitem[Johnson et al.(2023)]{johnson2023}
+Johnson, A.~E.~W., Bulgarelli, L., Shen, L., Gayles, A., Shammout, A., Horng, S., Pollard, T.~J.,
+Hao, S., Moody, B., Gow, B., Lehman, L.-w.~H., Celi, L.~A. and Mark, R.~G. (2023).
+\newblock {MIMIC-IV}, a freely accessible electronic health record dataset.
+\newblock \emph{Scientific Data}, 10:1.
+
+\bibitem[Ma(2025)]{ma2025}
+Ma, J. (2025).
+\newblock Detecting drift is not detecting harm: evidence from chest radiography and sepsis
+prediction.
+\newblock Manuscript.
+
+\bibitem[Muandet et al.(2017)]{muandet2017}
+Muandet, K., Fukumizu, K., Sriperumbudur, B. and Sch{\"o}lkopf, B. (2017).
+\newblock Kernel mean embedding of distributions: a review and beyond.
+\newblock \emph{Foundations and Trends in Machine Learning}, 10(1--2):1--141.
+
+\bibitem[Niculescu-Mizil and Caruana(2005)]{niculescu2005}
+Niculescu-Mizil, A. and Caruana, R. (2005).
+\newblock Predicting good probabilities with supervised learning.
+\newblock In \emph{Proceedings of the 22nd International Conference on Machine Learning}, 625--632.
+
+\bibitem[Page(1954)]{page1954}
+Page, E.~S. (1954).
+\newblock Continuous inspection schemes.
+\newblock \emph{Biometrika}, 41(1/2):100--115.
+
+\bibitem[Perdomo et al.(2020)]{perdomo2020}
+Perdomo, J., Zrnich, T., Mendler-D{\"u}nner, C. and Hardt, M. (2020).
+\newblock Performative prediction.
+\newblock In \emph{Proceedings of the 37th International Conference on Machine Learning},
+7599--7609.
+
+\bibitem[Ramdas et al.(2023)]{ramdas2023}
+Ramdas, A., Gr{\"u}nwald, P., Vovk, V. and Shafer, G. (2023).
+\newblock Game-theoretic statistics and safe anytime-valid inference.
+\newblock \emph{Statistical Science}, 38(4):576--601.
+
+\bibitem[Schulam and Saria(2019)]{schulam2019}
+Schulam, P. and Saria, S. (2019).
+\newblock Can you trust your model's uncertainty? Evaluating predictive uncertainty under dataset
+shift.
+\newblock In \emph{Advances in Neural Information Processing Systems}, 32.
+
+\bibitem[Sculley et al.(2015)]{sculley2015}
+Sculley, D., Holt, G., Golovin, D., Davydov, E., Phillips, T., Ebner, D., Chaudhary, V., Young, M.,
+Crescpo, J.-F. and Dennison, D. (2015).
+\newblock Hidden technical debt in machine learning systems.
+\newblock In \emph{Advances in Neural Information Processing Systems}, 28:2503--2511.
+
+\bibitem[Seyyed-Kalantari et al.(2021)]{seyyed2021}
+Seyyed-Kalantari, L., Zhang, H., McDermott, M.~B.~A., Chen, I.~Y. and Ghassemi, M. (2021).
+\newblock Underdiagnosis bias of artificial intelligence algorithms applied to chest radiographs in
+under-served patient populations.
+\newblock \emph{Nature Medicine}, 27(12):2176--2182.
+
+\bibitem[Van Calster et al.(2019)]{vancalster2019}
+Van Calster, B., McLernon, D.~J., van Smeden, M., Wynants, L. and Steyerberg, E.~W. (2019).
+\newblock Calibration: the {Achilles} heel of predictive analytics.
+\newblock \emph{BMC Medicine}, 17:230.
+
+\bibitem[Vovk and Wang(2021)]{vovk2021}
+Vovk, V. and Wang, R. (2021).
+\newblock E-values: calibration, combination and applications.
+\newblock \emph{Annals of Statistics}, 49(3):1736--1754.
+
+\bibitem[Wang et al.(2017)]{wang2017}
+Wang, X., Peng, Y., Lu, L., Lu, Z., Bagheri, M. and Summers, R.~M. (2017).
+\newblock Chest{X}-ray8: hospital-scale chest {X}-ray database and benchmarks on weakly-supervised
+classification and localization of common thorax diseases.
+\newblock In \emph{Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition},
+2097--2106.
+
+\bibitem[Wilson(1927)]{wilson1927}
+Wilson, E.~B. (1927).
+\newblock Probable inference, the law of succession, and statistical inference.
+\newblock \emph{Journal of the American Statistical Association}, 22(158):209--212.
+
+\bibitem[Zheng et al.(2025)]{zheng2025}
+Zheng, X., Zhang, H. and Chen, J. (2025).
+\newblock Monitoring deployed risk-prediction models with test martingales: addressing the
+challenge of performativity.
+\newblock Manuscript, submitted.
+
+\end{thebibliography}
+
+\end{document}
