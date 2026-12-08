@@ -750,9 +750,13 @@ these is difficult in advance and all are difficult afterwards.
 
 \section*{Supplementary Materials}
 
-A web appendix contains the full matrix as a rendered figure, the complete sweep of the feedback
+The web appendix contains the full matrix as a rendered figure, the complete sweep of the feedback
 parameters, the per-stratum positivity counts, and the calibration, power and bootstrap
-computations described here. Code and derived tables are available from the author.
+computations described here. Appendices~\ref{app:benchmark} and~\ref{app:charts} add two
+comparisons that the main text asserts but does not measure: six detection functionals at each of
+the three levels, and four charting rules at a matched false-alarm budget. Both exist to separate
+the level from the statistic --- to show that it is the level, and not the choice of statistic
+within a level, that governs what a monitor can see. Code and derived tables are available from the author.
 
 \section*{Acknowledgements}
 
@@ -762,15 +766,21 @@ author. No external funding.
 
 \section*{Data availability}
 
+{\sloppy
 The code that produces every number reported, the extraction queries and the aggregate result
-tables are archived at the repository named on the title page. The derived clinical extract, the
+tables are archived at \url{https://github.com/BryceMa1018/clinical-drift-3-levels} (DOI~\url{https://doi.org/10.5281/zenodo.24891718, which resolves to the latest version}). The derived clinical extract, the
 treatment tables and the frozen model cannot be redistributed: they are available from the author
 under the data use agreement that covers the source data. The two imaging cohorts are public and are
-obtained from their distributors under their own terms.
+obtained from their distributors under their own terms.\par}
+
 
 \section*{Competing interests}
 
 The author declares no competing interests.
+
+\appendix
+
+\input{appendix_benchmark}
 
 \begin{thebibliography}{99}
 \bibitem[Ma(2026)]{ma2025methods}

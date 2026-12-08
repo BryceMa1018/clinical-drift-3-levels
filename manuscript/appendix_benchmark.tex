@@ -1,0 +1,149 @@
+% Web appendix: the detector benchmark and the chart comparison.
+%
+% Numbers are from the twenty-replication run (out/benchmark.csv, out/benchmark_l23.csv,
+% out/charts.csv). Each benchmark cell is the fraction of 20 independent draws in which the detector
+% rejected at alpha = 0.05. Each chart cell is the fraction of 30 streams of ten looks.
+%
+% This file is not \input by main.tex yet.
+
+\section{The detector benchmark}
+\label{app:benchmark}
+
+\paragraph{The question.} A reader who accepts the ladder may still ask whether the levels matter
+more than the choice of statistic within a level. The papers take no position on which statistic is
+best, so the honest answer is a comparison: hold everything except the functional fixed, and see how
+much of the variation in what is detected is attributable to the functional and how much to the
+level.
+
+\paragraph{What is held fixed.} The unit (one row per admission, aggregated to a per-patient
+summary), the reference and batch draws, the permutation null, the level of the test at 0.05, and
+the rule that no two batches share an admission. Only the functional changes between detectors,
+which is what makes the comparison interpretable.
+
+\paragraph{The detectors.} Four at levels one and two, two at level three.
+
+\begin{center}
+\small
+\begin{tabular}{@{}llp{7.6cm}@{}}
+\toprule
+detector & family & what it computes \\
+\midrule
+MMD & integral probability metric & squared maximum mean discrepancy, RBF kernel, median-heuristic bandwidth \\
+KS & marginal test & largest two-sample Kolmogorov--Smirnov statistic over the features \\
+PSI & binned divergence & population stability index summed over features, reference quantile bins \\
+C2ST & supervised & held-out AUC of a cross-fitted logistic discriminator on ten principal components \\
+ECE & calibration & difference in expected calibration error between the samples \\
+Brier & calibration & difference in the Brier score \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{The perturbations.} Ten: a graded charting artefact (GCS charted as 3 for 25, 50, 75 and
+100 per cent of admissions), a unit change (temperature in Fahrenheit), multiplicative noise on the
+vitals, removal of all laboratory values, a six-hour chart delay, a label-prior shift, and an
+unperturbed null. Twenty independent draws per cell.
+
+\paragraph{The level decides what is visible.} Table~\ref{tab:benchmark-range} gives the range of
+detection rates across the detectors available at each level.
+
+\begin{table}[htbp]
+\centering
+\caption{Detection rate at $\alpha=0.05$, as the range across the detectors available at each level;
+twenty draws per cell. A cell of \emph{1.00} means every detector at that level rejected on every
+draw, \emph{0.00} that none did.}
+\label{tab:benchmark-range}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+perturbation & L1 inputs & L2 scores & L3 calibration & reading \\
+\midrule
+unit change (temp $\to$ F) & \textbf{1.00} & 0.00--0.15 & 0.00 & the model absorbs it \\
+multiplicative noise       & 0.05--1.00 & 0.05--0.15 & 0.00--0.05 & the model absorbs it \\
+chart delay, six hours     & 0.00--0.25 & \textbf{1.00} & \textbf{1.00} & the input means miss it \\
+all laboratories missing   & 1.00 & 0.95--1.00 & \textbf{0.00--0.05} & calibration survives it \\
+label-prior shift          & 0.00--0.10 & 0.30--0.45 & 0.00--0.40 & inputs unchanged \\
+\addlinespace
+GCS 25\%                   & 0.10--1.00 & 0.50--0.90 & 0.05--0.10 & graded \\
+GCS 50\%                   & 0.15--1.00 & 0.95--1.00 & 0.75--0.80 & all levels, L3 weakest \\
+GCS 75\%                   & 0.15--1.00 & 1.00 & 1.00 & \\
+GCS 100\%                  & 1.00 & 1.00 & 1.00 & \\
+no change                  & 0.05--0.15 & 0.00--0.05 & 0.00--0.05 & size \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Five rows carry the argument, because in each one a level is blind to something another sees.
+
+\begin{itemize}[leftmargin=1.4em]
+\item A unit change and a variance change are invisible at levels two and three: the model's output
+  is unchanged, so the score distribution and the calibration have genuinely not moved. A deployment
+  reading only the scores would never learn that its inputs had been rescaled.
+\item A six-hour chart delay is invisible at level one, because a shift inside the admission leaves
+  the per-patient mean where it was, and visible at levels two and three, because the scores early
+  in each admission change.
+\item Removing every laboratory value is visible at levels one and two and invisible at level three:
+  the inputs change, the scores change, and the calibration does not.
+\item A label-prior shift is invisible at level one and visible at levels two and three: the
+  covariate distribution is untouched, and only the pairing of score and outcome moves.
+\end{itemize}
+
+\paragraph{Within a level the functional matters less.} Averaged over perturbations, the spread in
+detection rate across the detectors at a fixed level is 0.40 at level one, 0.10 at level two and
+0.07 at level three. The level-one figure is inflated by two known limits of the implementations
+rather than by the choice of functional: the population stability index is unstable when summed over
+52 features, and the discriminator is linear, which makes it blind to a pure variance change by
+construction.
+
+\section{Four charts at a matched false-alarm budget}
+\label{app:charts}
+
+The batch statistic is fixed at the level-two MMD and only the aggregating rule changes. Four rules
+are compared, each calibrated on 200 null streams to a false-alarm rate of 5 per cent per stream over
+ten looks: a one-shot threshold on the standardised statistic; a one-sided CUSUM with allowance 0.5;
+a two-sided CUSUM; and an EWMA with weight 0.2.
+
+A perturbation applied to every admission saturates every chart at the first look, so the perturbation
+is applied to a fraction $\gamma$ of each batch. The dose-response in $\gamma$ is the informative
+design, and it is the realistic one: a drift usually reaches part of the caseload before it reaches
+all of it.
+
+\begin{table}[htbp]
+\centering
+\caption{Detection rate at $\gamma$ affected admissions per batch, thirty streams per cell, all four
+rules calibrated to the same 5 per cent per-stream budget.}
+\label{tab:charts}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{4}{c}{detection rate} \\
+\cmidrule(lr){2-5}
+$\gamma$ & one-shot & CUSUM one-sided & CUSUM two-sided & EWMA \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{unit change (temperature in Fahrenheit)}} \\
+0.02 & 0.03 & 0.10 & 0.10 & 0.07 \\
+0.05 & 0.60 & \textbf{0.93} & \textbf{0.93} & \textbf{0.93} \\
+0.10 & 1.00 & 1.00 & 1.00 & 1.00 \\
+0.20 and above & 1.00 & 1.00 & 1.00 & 1.00 \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{GCS charted as 3 in half the caseload}} \\
+0.05 & 0.17 & 0.33 & 0.33 & 0.37 \\
+0.10 & 0.73 & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} \\
+0.20 and above & 1.00 & 1.00 & 1.00 & 1.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three things follow. The accumulating charts buy their advantage in a narrow band: at a unit change
+reaching five per cent of admissions they detect in 0.93 of streams against 0.60 for the one-shot
+test, and at a GCS artefact reaching ten per cent in 1.00 against 0.73. Above ten per cent every
+chart saturates. Between CUSUM and EWMA there is no material difference at these effect sizes, and
+the delay to detection is the same to within half a look.
+
+The one-sided and two-sided CUSUMs are indistinguishable here, and they should be: every perturbation
+we construct moves the statistic in one direction only. A two-sided chart is nonetheless required
+once the statistic can be signed. For a distance this is not a choice --- the maximum mean discrepancy
+is non-negative and its null is concentrated at zero, so a downward deviation is sampling noise ---
+but for an observed-to-expected ratio or a mean residual it is, and a one-sided upper chart would
+have no power against a sustained under-prediction beyond its false-alarm rate. The asymmetry is a
+property of the statistic, not of the chart.

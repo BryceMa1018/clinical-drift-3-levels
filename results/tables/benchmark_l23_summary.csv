@@ -1,0 +1,61 @@
+perturbation,level,detector,detect
+GCS 100%,L2,c2st,1.0
+GCS 100%,L2,ks_max,1.0
+GCS 100%,L2,mmd,1.0
+GCS 100%,L2,psi,1.0
+GCS 100%,L3,brier,1.0
+GCS 100%,L3,ece,1.0
+GCS 25%,L2,c2st,0.75
+GCS 25%,L2,ks_max,0.75
+GCS 25%,L2,mmd,0.75
+GCS 25%,L2,psi,0.375
+GCS 25%,L3,brier,0.25
+GCS 25%,L3,ece,0.0
+GCS 50%,L2,c2st,0.875
+GCS 50%,L2,ks_max,1.0
+GCS 50%,L2,mmd,1.0
+GCS 50%,L2,psi,1.0
+GCS 50%,L3,brier,0.5
+GCS 50%,L3,ece,0.625
+GCS 75%,L2,c2st,1.0
+GCS 75%,L2,ks_max,1.0
+GCS 75%,L2,mmd,1.0
+GCS 75%,L2,psi,1.0
+GCS 75%,L3,brier,1.0
+GCS 75%,L3,ece,1.0
+chart delay,L2,c2st,1.0
+chart delay,L2,ks_max,1.0
+chart delay,L2,mmd,1.0
+chart delay,L2,psi,1.0
+chart delay,L3,brier,1.0
+chart delay,L3,ece,1.0
+label prior,L2,c2st,0.25
+label prior,L2,ks_max,0.375
+label prior,L2,mmd,0.125
+label prior,L2,psi,0.625
+label prior,L3,brier,0.0
+label prior,L3,ece,0.125
+labs missing,L2,c2st,0.875
+labs missing,L2,ks_max,1.0
+labs missing,L2,mmd,1.0
+labs missing,L2,psi,1.0
+labs missing,L3,brier,0.0
+labs missing,L3,ece,0.0
+noise,L2,c2st,0.0
+noise,L2,ks_max,0.0
+noise,L2,mmd,0.125
+noise,L2,psi,0.0
+noise,L3,brier,0.125
+noise,L3,ece,0.0
+null,L2,c2st,0.0
+null,L2,ks_max,0.0
+null,L2,mmd,0.0
+null,L2,psi,0.0
+null,L3,brier,0.0
+null,L3,ece,0.0
+temp -> F,L2,c2st,0.0
+temp -> F,L2,ks_max,0.125
+temp -> F,L2,mmd,0.0
+temp -> F,L2,psi,0.125
+temp -> F,L3,brier,0.0
+temp -> F,L3,ece,0.0
