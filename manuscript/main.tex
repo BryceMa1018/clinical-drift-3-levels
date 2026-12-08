@@ -49,28 +49,16 @@ Hefei 230026, Anhui, China}
 \vspace{8pt}
 
 \section*{Summary}
-A deployed clinical prediction model can change in several ways at once: the patients can change,
-the outputs can change, the outcomes can change without either of those moving, or the model's own
-influence on clinical decisions can change the outcomes it is judged against. Monitors are compared
-as though they were interchangeable, but they read different parts of the data and cannot all see
-the same thing. We organise monitoring into four levels of information --- inputs, outputs, observed
-calibration, and counterfactual calibration on untreated patients --- and match them against four
-axes of change. Levels one to three were measured on a sepsis cohort of 8{,}000 patients and
-9{,}976 admissions over eight scenarios, and on imaging cohorts, with 100 streams per cell. The
-fourth axis was studied semi-synthetically, where the correctness of an alarm is observable, and on
-real treatment data, where treatment practice can be measured rather than assumed. The levels are
-complementary rather than ordered. A label-process shift that leaves inputs and scores bit-for-bit
-unchanged was invisible to both distributional monitors (alarm rates 0.05 and 0.07) and was caught
-by calibration in 0.76 of streams, while a shift costing 0.089 AUROC was caught by both
-distributional monitors in every stream and by calibration in 0.01. In real data the risk score
-predicted antibiotic treatment conditional on severity ($\hat\beta=0.319$, $z=30.3$) and the
-observed sepsis rate fell by 0.048 across a decade, of which $-0.050$ was attributable to the
-treated subgroup while the untreated rate was unchanged ($-0.004$, 95\% CI $-0.009$ to $+0.001$).
-Observed calibration is therefore confounded by treatment practice even for a model that was never
-deployed. The level that removes the confounding is, however, the level with the least data, because
-treatment removes exactly the patients whose outcomes identify the counterfactual; the trade-off is
-structural rather than a matter of tuning, and monitoring reports should state which level they
-occupy.
+A deployed clinical prediction model can change in several ways at once: the patients, the outputs,
+the outcomes, or the model's own influence on clinical decisions. Monitors are compared as though
+interchangeable, but they read different parts of the data. We organise monitoring into four levels
+--- inputs, outputs, observed calibration, counterfactual calibration on the untreated --- against
+four axes of change; they are complementary, not ordered. A label-process shift invisible to both
+distributional monitors was caught by calibration in 0.76 of streams; a shift costing 0.089 AUROC
+was caught by both distributional monitors in every stream and by calibration in 0.01. On a decade
+of intensive-care admissions the score predicted treatment ($\hat\beta=0.319$, $z=30.3$) and
+observed calibration was confounded by practice, so the level that removes the confounding is the
+level with the least data. Monitoring reports should state the level they occupy.
 
 \vspace{0.4em}
 \noindent\textit{Key words:} calibration; clinical prediction models; counterfactual prediction;
@@ -762,7 +750,11 @@ within a level, that governs what a monitor can see. Code and derived tables are
 
 The counterfactual calibration construction follows joint work with Xiaoyi Zheng, Hong Zhang and
 Jinbo Chen; the author thanks them for discussions. The MIMIC-IV extract was prepared by the
-author. No external funding.
+author.
+
+\section*{Funding}
+
+This work was supported by the National Natural Science Foundation of China (12171451), the Anhui Center for Applied Mathematics, and the National Institutes of Health (R01-HL138306-03, R01-CA236468-03 and R01-LM014401).
 
 \section*{Data availability}
 
@@ -771,7 +763,7 @@ The code that produces every number reported, the extraction queries and the agg
 tables are archived at \url{https://github.com/BryceMa1018/clinical-drift-3-levels} (DOI~\url{https://doi.org/10.5281/zenodo.24891718, which resolves to the latest version}). The derived clinical extract, the
 treatment tables and the frozen model cannot be redistributed: they are available from the author
 under the data use agreement that covers the source data. The two imaging cohorts are public and are
-obtained from their distributors under their own terms.\par}
+obtained from their distributors under their own terms. The repository also contains a \texttt{report} package that renders a monitoring card from a run, with the level and its blind spot printed on the face of the card.\par}
 
 
 \section*{Competing interests}
