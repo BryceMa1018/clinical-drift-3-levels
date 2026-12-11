@@ -124,27 +124,26 @@ def bubble(ax, cx, cy, w, h, color, toward, title, sees, blind, cost, z=5):
     n = np.hypot(dx, dy)
     dx, dy = dx / n, dy / n
     ex, ey = cx + dx * (w / 2) * 0.92, cy + dy * (h / 2) * 0.92
-    perp = (-dy, dx)
-    p1 = (ex + perp[0] * 0.16, ey + perp[1] * 0.16)
-    p2 = (ex - perp[0] * 0.16, ey - perp[1] * 0.16)
-    tip = (ex + dx * 0.64, ey + dy * 0.64)
-    ax.add_patch(Polygon([p1, p2, tip], closed=True, fc=PAPER, ec=color, lw=1.4, zorder=z + 0.1))
-    ax.add_patch(Polygon([p1, p2, (ex, ey)], closed=True, fc=PAPER, ec="none", zorder=z + 0.2))
+    # a dotted guide to the scene, rather than a pointer that lands on the text
+    gx = ex + dx * (0.55 * np.hypot(toward[0] - ex, toward[1] - ey))
+    gy = ey + dy * (0.55 * np.hypot(toward[0] - ex, toward[1] - ey))
+    ax.plot([ex, gx], [ey, gy], ls=(0, (2.2, 2.2)), color=color, lw=1.0,
+            alpha=0.55, zorder=z + 0.1, solid_capstyle="round")
 
-    ax.text(cx, cy + h / 2 - 0.34, title, ha="center", va="center", fontsize=9.0,
+    ax.text(cx, cy + h / 2 - 0.42, title, ha="center", va="center", fontsize=9.3,
             color=color, fontweight="bold", zorder=z + 3)
-    ax.text(cx, cy + 0.26, sees, ha="center", va="center", fontsize=8.2, color=INK,
+    ax.text(cx, cy + 0.55, sees, ha="center", va="center", fontsize=8.4, color=INK,
             zorder=z + 3)
-    ax.text(cx, cy - 0.34, blind, ha="center", va="center", fontsize=8.0, color=color,
+    ax.text(cx, cy - 0.20, blind, ha="center", va="center", fontsize=8.2, color=color,
             style="italic", zorder=z + 3)
-    ax.text(cx, cy - 0.92, cost, ha="center", va="center", fontsize=7.0, color=SOFT,
+    ax.text(cx, cy - 1.00, cost, ha="center", va="center", fontsize=7.3, color=SOFT,
             zorder=z + 3)
 
 
 def main():
-    fig, ax = plt.subplots(figsize=(8.6, 5.75))
-    ax.set_xlim(-11.9, 11.9)
-    ax.set_ylim(-7.9, 7.9)
+    fig, ax = plt.subplots(figsize=(8.6, 6.4))
+    ax.set_xlim(-14.0, 14.0)
+    ax.set_ylim(-10.4, 10.4)
     ax.set_aspect("equal")
     ax.axis("off")
 
@@ -180,20 +179,23 @@ def main():
             color=SOFT, style="italic", zorder=3)
 
     specs = [
-        ("L1", 52, (8.55, 5.55), 5.9, "L1 · inputs",
-         "sees the covariates", "blind to the model", "needs no labels"),
-        ("L2", 308, (8.55, -5.55), 5.9, "L2 · outputs",
-         "sees the scores", "blind to whether they are right", "needs no labels"),
-        ("L3", 232, (-8.55, -5.55), 6.2, "L3 · observed calibration",
-         "sees scores + outcomes", "blind to practice", "needs labels, arriving late"),
-        ("L4", 128, (-8.55, 5.55), 6.3, "L4 · counterfactual",
-         "sees the outcome, untreated", "blind when few are untreated",
-         "needs labels + treatment"),
+        ("L1", 52, (9.90, 7.60), 7.9, "L1 · inputs",
+         "sees the covariates, hour by hour", "blind to the model's behaviour",
+         "needs no labels at all"),
+        ("L2", 308, (9.90, -7.60), 7.9, "L2 · outputs",
+         "sees the scores the model emits", "blind to whether they are right",
+         "needs the model, but no labels"),
+        ("L3", 232, (-9.90, -7.60), 7.9, "L3 · observed calibration",
+         "sees scores against outcomes", "blind to what clinicians do",
+         "needs labels, which arrive late"),
+        ("L4", 128, (-9.90, 7.60), 7.9, "L4 · counterfactual",
+         "sees the outcome among the untreated", "blind where few are untreated",
+         "needs labels and treatment"),
     ]
     for lv, ang, (bx, by), bw, title, sees, blind, cost in specs:
         sx, sy = pol(R + 2.30, ang)
         SCENES[lv](ax, sx, sy, COL[lv])
-        bubble(ax, bx, by, bw, 2.55, COL[lv], (sx, sy), title, sees, blind, cost)
+        bubble(ax, bx, by, bw, 3.40, COL[lv], (sx, sy), title, sees, blind, cost)
 
     fig.tight_layout(pad=0.05)
     os.makedirs(OUT, exist_ok=True)

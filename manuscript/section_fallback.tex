@@ -1,0 +1,144 @@
+% Section draft: the fallback ladder. \input by main.tex before the Discussion.
+%
+% Numbers from results/tables/fallback_{lag,level,rank}.csv, produced by
+% code/analysis/run_fallback.py and run_fallback_level.py.
+
+\section{What to monitor when you cannot monitor where you want}
+\label{sec:fallback}
+
+The ladder of Section~\ref{sec:ladder} says which level answers which question. It does not say
+what to do when the level that answers the question is not available. In practice it often is not:
+the scores sit behind a vendor's interface, the labels arrive months late, and the untreated
+patients who identify the counterfactual are the ones treatment removes. The four levels then form
+a fallback ladder, and climbing down it is a decision with a measurable cost.
+
+Each step down trades a resource for a blindness, and the blindness has a name.
+
+\begin{center}
+\small
+\begin{tabular}{@{}llp{7.2cm}@{}}
+\toprule
+fallback & resource that is short & what the level can no longer see \\
+\midrule
+L4 $\to$ L3 & untreated patients & the counterfactual; treatment practice confounds what is seen \\
+L3 $\to$ L2 & labels & any change in $P(Y\mid R)$; scores are bit-identical under it \\
+L2 $\to$ L1 & access to the scores & the model; every change it absorbs is visible again \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The last row behaves unlike the other two, and the difference matters. Going from L3 to L2 loses
+data. Going from L2 to L1 gains data --- $R$ is a function of $X$, so the inputs carry everything
+the scores carry --- and loses focus. The first two fallbacks make a level blind; the third makes it
+noisy.
+
+\subsection{Labels that arrive late}
+\label{sec:fallback-lag}
+
+A stream of ten batches of sixty admissions is drawn from one pool, a drift is applied to a fraction
+$\gamma$ of the caseload from the first batch, and three monitors read the same stream: the
+covariate distance of \secref{sec:axes123}, the score distance, and the gap between the observed
+event rate and the calibrated predicted rate. All three are wrapped in the same CUSUM, with
+thresholds calibrated on four hundred drift-free streams to a per-stream false-alarm rate of 0.05.
+The level-three chart is two-sided, because its statistic is signed; the other two are one-sided,
+because a distance is not.
+
+Table~\ref{tab:fallback-lag} gives the result for a charting artefact that does real damage
+($-0.012$ AUROC) and for a unit change that does none.
+
+\begin{table}[htbp]
+\centering
+\caption{Detection rate over sixty streams, by monitor and by label lag. The drift reaches a
+fraction $\gamma$ of each batch. The level-three chart cannot fire before look $\Delta+1$ when the
+labels lag by $\Delta$.}
+\label{tab:fallback-lag}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{2}{c}{charting artefact ($-0.012$ AUROC)} & \multicolumn{2}{c}{unit change ($0.000$)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+$\gamma$ & L1 & L2 \quad L3$_{\Delta=0}$ \quad L3$_{\Delta=3}$ & L1 & L2 \quad L3 \\
+\midrule
+0.05 & 0.73 & 0.03 \quad 0.08 \quad 0.03 & 0.77 & 0.08 \quad 0.03 \\
+0.10 & 1.00 & 0.20 \quad 0.08 \quad 0.05 & 1.00 & 0.03 \quad 0.03 \\
+0.20 & 1.00 & 0.48 \quad 0.23 \quad 0.13 & 1.00 & 0.07 \quad 0.03 \\
+0.50 & 1.00 & 1.00 \quad 0.72 \quad 0.47 & 1.00 & 0.05 \quad 0.05 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The covariate level is the fastest and the most available: it fires in every stream once a tenth of
+the caseload is affected, and at the smallest drift it still fires in three quarters of them. The
+calibration level is the slowest and the most fragile to the lag. And the covariate level's alarms
+are not about the model: on the unit change, which costs nothing at all, it fires in every stream.
+
+\subsection{Reading the inputs instead of the scores}
+\label{sec:fallback-access}
+
+When the scores are not available a deployment can still read the inputs. Whether that is a
+substitute can be measured directly, because the benchmark of the web appendix evaluates both levels
+on the same draw. Table~\ref{tab:fallback-level} is the contingency: how often the score level fires
+on the draws where the input level did.
+
+\begin{table}[htbp]
+\centering
+\caption{Agreement between the two distributional levels, twenty draws per cell. The last two
+columns are conditional probabilities: of the draws where one level fired, the share in which the
+other fired too.}
+\label{tab:fallback-level}
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+perturbation & L1 & L2 & both & L1 only & $P(\text{L2}\mid\text{L1})$ & $P(\text{L1}\mid\text{L2})$ \\
+\midrule
+charting artefact, 100\% & 1.00 & 1.00 & 20 & 0 & 1.00 & 1.00 \\
+charting artefact, 25\% & 1.00 & 0.60 & 12 & 8 & 0.60 & 1.00 \\
+noise & 1.00 & 0.05 & 1 & 19 & \textbf{0.05} & 1.00 \\
+unit change & 1.00 & 0.15 & 3 & 17 & \textbf{0.15} & 1.00 \\
+chart delay & 0.00 & 1.00 & 0 & 0 & --- & \textbf{0.00} \\
+laboratories missing & 1.00 & 1.00 & 20 & 0 & 1.00 & 1.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The input level fires constantly on changes the score level does not register: on multiplicative
+noise five per cent of its alarms are corroborated, on the unit change fifteen per cent. In the
+other direction the score level fires on the chart delay, where the input level is silent by
+construction, and the inputs corroborate none of those alarms.
+
+The rank correlation says the same thing more gently. Over the twelve injected shifts of the
+companion paper the covariate distance ranks the harm at $0.59$ and the score distance at $0.73$;
+both reach $1.00$ within the ten-level charting ladder. Closer to the target is better on average
+and still not identification.
+
+\subsection{What the fallback costs}
+\label{sec:fallback-cost}
+
+The two ways of coping are not the same kind of compromise, and the difference is the conclusion of
+this section.
+
+Waiting for the labels costs power at the level that answers the question. The chart, the quantity
+and the interpretation are unchanged; what falls is the chance of seeing the change at all. In
+Table~\ref{tab:fallback-lag} the level-three monitor at a drift reaching half the caseload detects
+in $0.72$ of streams with current labels and $0.47$ with labels three batches late, while its
+false-alarm rate stays at $0.05$ throughout. That is a weaker version of the right answer.
+
+Dropping a level costs the question. The substitute is not a noisier version of the same
+measurement: on the changes where the two levels disagree, the input level's alarms are corroborated
+by the score level in five to fifteen per cent of streams, and where the score level fires and the
+input level is silent the corroboration is zero. Those alarms are about different data. A deployment
+that reads one as evidence about the other is not being imprecise; it is answering a question nobody
+asked.
+
+The price of dropping a level is hidden, and being hidden is the worst property an alarm can have.
+The two levels agree exactly where the drift is large enough that any monitor would have fired, and
+disagree in the regime the monitor exists for. A fallback checked only against large drifts will
+therefore look free, and will fail silently on the changes that matter.
+
+One condition makes a fallback legitimate, and it is worth stating because it is the only thing that
+does. A lower level orders a higher level's quantity when a single latent strength drives both
+monotonically: both readings are then monotone functions of the same variable, so one ranks the
+other. The ten-level charting ladder of the web appendix satisfies it, at a rank correlation of
+$1.00$ at both levels. Under the condition a deployment can use the lower level to say whether
+things are getting worse, and in what order. It still cannot say by how much, and outside the
+condition it cannot say anything.

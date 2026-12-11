@@ -126,6 +126,7 @@ The closest empirical antecedent is our own audit of distance-based monitors
 what does.
 
 \section{The ladder}
+\label{sec:ladder}
 
 \subsection{Four ways for a deployment to change}
 
@@ -169,34 +170,27 @@ or never.
 asking what the event rate would have been at each score had no one been treated, the
 counterfactual risk of \citet{coston2020}. It needs labels and a treatment variable.
 
+A representation of $X$ is still level one. Reading the model's penultimate layer, for
+instance, transforms the inputs through the model without acquiring any data the inputs do
+not contain: it can be more sensitive to a change in $X$, but it cannot see the outcome.
+
 The levels are ordered by what they require, not by quality. Each is the correct answer to a
 different question, and each is silent about something the others can see.
-Figure~\ref{fig:pipeline} places them on the deployment. The risk score steers the clinical
-decision and the decision changes the outcome, so the model sits inside the system it is asked to
-predict; that loop is the fourth axis. The score is also prognostic because $X$ determines $Y$
-directly, which is why a model can be useful and a calibration monitor can still be confounded.
+Figure~\ref{fig:vantage} places them on the deployment. The deployment is a loop rather than a
+line: the risk score steers the clinical decision, the decision changes the outcome, and the
+outcome is what the model is asked to predict. That loop is the fourth axis. The score is also
+prognostic because $X$ determines $Y$ directly, which is why a model can be useful and a
+calibration monitor can still be confounded. For each level the figure states what it sees,
+what it is blind to, and what it needs before it can run; drawing the arrangement as a cycle
+makes the feedback structural rather than an annotation.
 
-\begin{figure}[htbp]
-\centering
-\input{fig_pipeline}
-\caption{Where each level of the ladder taps the deployment. The four stages are the patient data,
-the model's score, the clinical decision the score informs, and the outcome. The red arc is
-feedback: the decision changes the outcome, so the model is part of the system it predicts. Each
-monitor reads a different point of the chain, and the untreated restriction on the fourth level is
-drawn as a gate on its input.}
 
-Figure~\ref{fig:vantage} draws the same arrangement as a cycle and states, for each level, what it
-sees, what it is blind to, and what it needs before it can run; the cycle form makes the feedback
-structural rather than an annotation, which is the point of the fourth axis.
-\label{fig:pipeline}
-\end{figure}
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{../results/figures/figl_vantage.pdf}
-\caption{The same ladder, drawn as a cycle. The deployment is a loop --- the feedback that
-Figure~\ref{fig:pipeline} draws as an arc is here the fourth edge --- and each level stands outside
-it and reads a different part of it. Clockwise from the top the four stages are the patient data,
+\caption{The ladder, as a cycle. The deployment is a loop --- the fourth edge, in red, is the
+feedback --- and each level stands outside it and reads a different part of it. Clockwise from the top the four stages are the patient data,
 the score, the decision and the outcome. The four scenes are the four levels: the ward reads the
 covariates, the workstation reads the scores, the records desk reads scores against outcomes and
 waits for labels that arrive late, and the fork reads the outcome on the untreated branch of a
@@ -257,6 +251,22 @@ of $(R,Y)$ that preserves the conditional mean of $Y$ given $R$; that is what di
 without recalibration looks like. L1 cannot see any change in the outcome process. Each level has
 a direction in which it is exactly blind, and those directions are different.
 
+Read across Table~\ref{tab:ladder} and the ladder becomes a prescription rather than a
+taxonomy. A statistic at level $k$ estimates a quantity defined by the data that level reads.
+Used as evidence about a quantity at another level it is not a noisy estimate of that
+quantity; it is an estimate of a different one, in a different space. The two readings
+coincide only when a single latent strength drives both levels monotonically, which is the
+one-dimensional-family case of Section~\ref{sec:axes123}; outside it, a level-$k$ reading can
+move a great deal while the level-$j$ quantity does not move at all, and no amount of power
+or data closes the gap, because the information was never in the channel.
+
+A reading can be asked to do three things, and the ladder separates them. \emph{Detection} asks
+whether something changed; it is settled by whether the level reads the data that changed.
+\emph{Ordering} asks which of two changes is worse; it is available whenever a single family
+drives both levels, even across levels. \emph{Quantification} asks what a change costs, and
+it is never available, because the map from distance to harm depends on the family and the
+family is not observed.
+
 \section{Levels one to three, measured}
 \label{sec:axes123}
 
@@ -268,6 +278,25 @@ static variables. A frozen temporal convolutional network scores sepsis onset wi
 reaching AUROC 0.836 on the reference era. Three calendar eras are provided: a reference period, a
 middle period and a late period. An additional 5{,}385 admissions form an ``early'' period used
 only as a shadow.
+
+\paragraph{Two families of detector.} Figure~\ref{fig:methods} pairs each level with the
+detector that belongs to it, and Section~\ref{sec:axes123} measures what each can see.
+Levels one and two are distributional: the same kernel two-sample distance, applied to the
+52-variable trajectory at L1 and to the one-dimensional risk trajectory at L2. Levels three
+and four are calibrational: a martingale against a band around the reference calibration
+curve, restricted at L4 to the patients who were not treated. The rest of this section
+specifies the three that are measured.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{../results/figures/figl_methods.pdf}
+\caption{The four levels and the detector that belongs to each. The left column is what the
+level reads; the right column is the statistic, its null and what it needs before it can run
+at all. The two distributional levels share one detector and differ only in the object it is
+applied to; the two calibrational levels share another. Read with
+Table~\ref{tab:ladder}, which states what each level is blind to.}
+\label{fig:methods}
+\end{figure}
 
 \paragraph{Levels.} L1 monitors the 52-variable trajectory through a kernel two-sample test on the
 weighted Hilbert space of piecewise-linear functions, with coverage weights $w(t)\propto
@@ -671,7 +700,11 @@ event rates. At a prevalence of 4\% in the imaging arm it spans half the event r
 untreated subgroup of the sepsis arm it spans three times the event rate, which makes the level
 blind by construction. A relative band was tried and did not rescue the sepsis case, because the
 limitation there is the event count rather than the band: with twenty untreated events across a
-decade, no choice of tolerance produces evidence. The band should be read as a statement about what
+decade, no choice of tolerance produces evidence. Two constraints are at work and they bind at different scales. A direct check on the late era,
+where the untreated subgroup contributes 150 events, separates them: against a two-point
+counterfactual lift the fourth level fires in none of sixty streams with the deployed band of
+$0.02$, and in $0.43$ of them with a band of $0.005$. At these counts the tolerance binds first;
+ at the twenty events of a decade, the sample does. The band should be read as a statement about what
 calibration error is clinically tolerable, and it should be set on the scale of the event rate
 rather than in absolute probability.
 
@@ -682,6 +715,8 @@ same power (\secref{sec:axes123}). L4 needs L3's data and then keeps only the un
 which is the smaller part and the shrinking one. In our cohort the untreated subgroup across two
 eras produced twenty events; the power curve says a uniform calibration shift of 0.06 needs some
 eight hundred patients, and that is with all of them contributing.
+
+\input{section_fallback}
 
 \section{Discussion}
 
@@ -702,8 +737,13 @@ before believing a negative.
 
 \subsection{Relation to the earlier audit}
 
-The companion paper \citep{ma2025} shows that a drift statistic does not identify harm, and
-characterises four unobserved arguments in the map from distance to harm. The present paper takes
+The companion paper \citep{ma2025} shows that a drift statistic orders harm within a shift
+family but does not identify it across families, and characterises four unobserved
+arguments in the map. This paper supplies the reason. The map it measures runs from a
+level-one reading to a level-three quantity --- the horizontal axis is a distance between
+covariates, the vertical axis a change in discrimination, which is defined on the pair of
+score and outcome --- and a reading at one level is not a noisy estimate of a quantity at
+another. The present paper takes
 the next question: if distance is not the right object, what is, and what does the alternative
 cost? The answer is less tidy than one would like. There is no level that dominates; there is a
 surface of trade-offs, and the position on it is determined by data availability rather than by
