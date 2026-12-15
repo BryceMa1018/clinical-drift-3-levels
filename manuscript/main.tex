@@ -272,7 +272,7 @@ family is not observed.
 
 \subsection{Protocol}
 
-\paragraph{Cohort.} The sepsis arm of \citet{ma2025}: 8{,}000 patients and 9{,}976 admissions from
+\paragraph{Cohort.} The cohort is 8{,}000 patients and 9{,}976 admissions from
 MIMIC-IV \citep{johnson2023}, with 52 dynamic variables observed hourly (568{,}767 rows) and 12
 static variables. A frozen temporal convolutional network scores sepsis onset within six hours,
 reaching AUROC 0.836 on the reference era. Three calendar eras are provided: a reference period, a
@@ -431,6 +431,12 @@ in AUROC and AUPRC on the row labels.}
 
 Figure~\ref{fig:matrix} renders Table~\ref{tab:matrix} for the reader who wants the shape at a
 glance; the table is the authoritative version.
+
+The matrix and the benchmark of the appendix read the same level through two different
+representations: the matrix reads the trajectory, the benchmark reads a per-admission
+summary. The two differ exactly where a representation should make a difference --- a
+six-hour chart delay leaves the summary unchanged and moves the trajectory --- and both are
+level one. A representation is a choice of statistic within a level, not a level of its own.
 
 \subsection{What the matrix does not settle}
 
